@@ -9,13 +9,14 @@ import org.springframework.stereotype.Service;
 
 import com.shoppe.spring_boot_shoppe.entity.User;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
 @Service
 public class JwtService {
-    
-@Value("${jwt.secret}")
+
+    @Value("${jwt.secret}")
     private String secret;
 
     @Value("${jwt.expiration}")
@@ -37,13 +38,32 @@ public class JwtService {
                 .compact();
     }
 
-    // Sau này sẽ dùng để validate token
-    public String extractEmail(String token) {
+    public Claims extractAllClaims(String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
                 .build()
                 .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+                .getPayload();
+    }
+
+    public String extractEmail(String token) {
+        return extractAllClaims(token).getSubject();
+    }
+
+    public Date extractExpiration(String token) {
+        return extractAllClaims(token).getExpiration();
+    }
+
+    public boolean isTokenExpired(String token) {
+        return extractExpiration(token).before(new Date());
+    }
+
+    public boolean isValid(String token, User user) {
+        try {
+            String email = extractEmail(token);
+            return (email.equals(user.getEmail()) && !isTokenExpired(token));
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

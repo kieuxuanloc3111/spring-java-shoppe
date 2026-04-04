@@ -1,5 +1,7 @@
 package com.shoppe.spring_boot_shoppe.controller;
 
+import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,16 +11,25 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.shoppe.spring_boot_shoppe.dto.ProductRequest;
 import com.shoppe.spring_boot_shoppe.entity.Brand;
 import com.shoppe.spring_boot_shoppe.entity.Category;
 import com.shoppe.spring_boot_shoppe.entity.Product;
 import com.shoppe.spring_boot_shoppe.repository.BrandRepository;
 import com.shoppe.spring_boot_shoppe.repository.CategoryRepository;
 import com.shoppe.spring_boot_shoppe.repository.ProductRepository;
+
+import tools.jackson.databind.ObjectMapper;
+
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
 
 
 @RestController
@@ -73,6 +84,67 @@ public class ProductController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/user/product/add")
+    public ResponseEntity<?> addProduct(@ModelAttribute ProductRequest request, @RequestParam("file") List<MultipartFile> files) {
+        //TODO: process POST request
+        try {
+        String uploadDir = "C:\\Code\\spring-boot-shoppe\\src\\main\\resources\\static\\upload\\product\\";
+            File dir = new File(uploadDir);
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            List<String> imageNames = new ArrayList<>();
+            for (MultipartFile file : files) {
+
+                String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+
+                File dest = new File(uploadDir + fileName);
+                file.transferTo(dest);
+
+                imageNames.add(fileName);
+            }
+
+            Product product = new Product();
+            product.setName(request.getName());
+            product.setPrice(request.getPrice());
+            product.setCategoryId(request.getCategory());
+            product.setBrandId(request.getBrand());
+
+            product.setSale(request.getStatus());
+
+            product.setSalePrice(request.getSale());
+            product.setCompany(request.getCompany());
+            product.setDetail(request.getDetail());
+            product.setUserId(request.getUser_id());
+
+            ObjectMapper mapper = new ObjectMapper();
+            product.setImage(mapper.writeValueAsString(imageNames));
+
+            productRepository.save(product);
+
+            return ResponseEntity.ok().body(
+                    Map.of(
+                            "response", "success",
+                            "data", product
+                    )
+            );
+
+
+
+        } catch (Exception e) {
+            // TODO: handle exception
+            e.printStackTrace();
+
+            return ResponseEntity.status(500).body(
+                    Map.of(
+                            "response", "error",
+                            "message", "Upload thất bại"
+                    )
+            );
+        }
+    }
+    
     
     
     
