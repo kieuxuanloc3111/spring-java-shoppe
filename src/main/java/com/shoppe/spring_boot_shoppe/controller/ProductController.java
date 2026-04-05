@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,10 +18,15 @@ import com.shoppe.spring_boot_shoppe.dto.ProductRequest;
 import com.shoppe.spring_boot_shoppe.entity.Brand;
 import com.shoppe.spring_boot_shoppe.entity.Category;
 import com.shoppe.spring_boot_shoppe.entity.Product;
+import com.shoppe.spring_boot_shoppe.entity.User;
 import com.shoppe.spring_boot_shoppe.repository.BrandRepository;
 import com.shoppe.spring_boot_shoppe.repository.CategoryRepository;
 import com.shoppe.spring_boot_shoppe.repository.ProductRepository;
+import com.shoppe.spring_boot_shoppe.repository.UserRepository;
+import com.shoppe.spring_boot_shoppe.service.JwtService;
 
+import jakarta.servlet.http.HttpServletRequest;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +50,12 @@ public class ProductController {
 
     @Autowired
     private BrandRepository brandRepository;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @GetMapping("/product")
     public ResponseEntity<Map<String,Object>> getHomeProducts() {
@@ -144,7 +156,95 @@ public class ProductController {
             );
         }
     }
-    
+    @GetMapping("/user/my-product")
+    public ResponseEntity<?> myProduct(HttpServletRequest request) {
+
+        // lấy token
+        String header = request.getHeader("Authorization");
+        String token = header.substring(7);
+
+        String email = jwtService.extractEmail(token);
+
+        User user = userRepository.findByEmail(email).orElse(null);
+
+        if (user == null) {
+            return ResponseEntity.status(401).body(
+                Map.of("response", "error", "message", "User not found")
+            );
+        }
+
+        List<Product> products = productRepository
+                .findByUserIdOrderByIdDesc(user.getId());
+
+        return ResponseEntity.ok(
+            Map.of(
+                "response", "success",
+                "data", products
+            )
+        );
+    }
+    @DeleteMapping("/user/product/delete/{id}")
+    public ResponseEntity<?> deleteProduct(
+            @PathVariable Long id,
+            HttpServletRequest request
+    ) {
+
+        // lấy user từ token
+        String header = request.getHeader("Authorization");
+        String token = header.substring(7);
+
+        String email = jwtService.extractEmail(token);
+        User user = userRepository.findByEmail(email).orElse(null);
+
+        if (user == null) {
+            return ResponseEntity.status(401).body(
+                Map.of("response", "error", "message", "User not found")
+            );
+        }
+
+        Product product = productRepository.findById(id).orElse(null);
+
+        if (product == null) {
+            return ResponseEntity.status(404).body(
+                Map.of("response", "error", "message", "Product not found")
+            );
+        }
+
+        // 🔥 check quyền
+        if (!product.getUserId().equals(user.getId())) {
+            return ResponseEntity.status(403).body(
+                Map.of("response", "error", "message", "Permission denied")
+            );
+        }
+
+        // 🔥 xóa ảnh
+        try {
+            String uploadDir = "C:\\Code\\spring-boot-shoppe\\src\\main\\resources\\static\\upload\\product\\";
+
+            ObjectMapper mapper = new ObjectMapper();
+            List<String> images = mapper.readValue(
+                    product.getImage(),
+                    new TypeReference<List<String>>() {}
+            );
+
+            for (String img : images) {
+                File file = new File(uploadDir + img);
+                if (file.exists()) {
+                    file.delete();
+                }
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        // 🔥 xóa product
+        productRepository.delete(product);
+
+        return ResponseEntity.ok(
+            Map.of("response", "success")
+        );
+    }
     
     
     

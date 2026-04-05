@@ -10,4 +10,5 @@ import com.shoppe.spring_boot_shoppe.entity.Product;
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findTop6ByOrderByUpdatedAtDesc();
+    List<Product> findByUserIdOrderByIdDesc(Long userId);
 }

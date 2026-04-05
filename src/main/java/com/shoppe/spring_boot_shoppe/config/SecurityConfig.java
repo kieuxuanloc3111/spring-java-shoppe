@@ -24,7 +24,7 @@ public class SecurityConfig {
         .authorizeHttpRequests(auth -> auth
             .requestMatchers("/api/login", "/api/register", "/api/category-brand", "/api/product/**").permitAll()
             .requestMatchers("/upload/**","/uploads/**").permitAll()
-            .requestMatchers(HttpMethod.POST, "/api/user/product/add").authenticated()
+            // .requestMatchers("/api/user/**").authenticated()
             .anyRequest().authenticated()
         )
         .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
